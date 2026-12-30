@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <cloudflare>
+            <purge>
+                <enabled>1</enabled>
+                <plan>free</plan>
+                <api_url>https://api.cloudflare.com/client/v4</api_url>
+                <api_token backend_model="Magento\Config\Model\Config\Backend\Encrypted"/>
+            </purge>
+            <rules>
+                <enabled>1</enabled>
+                <pages>all</pages>
+                <customers>0</customers>
+                <except_paths>/checkout
+/customer
+/multishipping
+/paypal
+/persistent
+/wishlist
+/sales/
+/vault
+/newsletter/manage
+/downloadable/customer
+/catalog/product_compare
+/page_cache
+/mui/
+/captcha
+/graphql
+/rest/
+/soap
+/oauth</except_paths>
+                <ajax_paths>/swatches/ajax/media
+/review/product/listajax</ajax_paths>
+                <except_cookies>store_visitor=own</except_cookies>
+            </rules>
+        </cloudflare>
+    </default>
+</config>

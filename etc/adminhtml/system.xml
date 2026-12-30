@@ -1,0 +1,72 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <section id="cloudflare" translate="label" sortOrder="900" showInDefault="1" showInWebsite="0" showInStore="0">
+            <label>Cloudflare</label>
+            <tab>advanced</tab>
+            <resource>CloudFlare_Plugin::config</resource>
+            <group id="purge" translate="label" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Clearing of the cache</label>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Clear the Cloudflare cache</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>What Magento clears in its own cache is cleared at Cloudflare by the same cache tags.</comment>
+                </field>
+                <field id="plan" translate="label comment" type="select" sortOrder="15" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Cloudflare plan</label>
+                    <source_model>CloudFlare\Plugin\Model\Config\Source\Plan</source_model>
+                    <comment>Free takes 5 requests in a minute: inside this limit the cache is cleared by tags, and when more has changed, all pages are cleared with one request.</comment>
+                </field>
+                <field id="zone_id" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Zone ID</label>
+                    <comment>On the overview page of the domain in the Cloudflare dashboard.</comment>
+                </field>
+                <field id="api_token" translate="label comment" type="obscure" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>API token</label>
+                    <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
+                    <comment>A token with the permissions Zone > Cache Purge and, for the cache rules, Zone > Cache Rules > Edit for this zone.</comment>
+                </field>
+            </group>
+            <group id="rules" translate="label comment" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Cache rules</label>
+                <comment>Saving this page sets three cache rules in Cloudflare: one keeps pages, one keeps static JSON and HTML files, one forbids it for checkout, account, admin and everything listed here. Other rules of the zone are not touched.</comment>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Set the cache rules</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>"No" removes these rules from Cloudflare.</comment>
+                </field>
+                <field id="pages" translate="label" type="select" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Pages to keep</label>
+                    <source_model>CloudFlare\Plugin\Model\Config\Source\Pages</source_model>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="customers" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Keep pages of customers who are logged in</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Only for the Cloudflare plan Enterprise: one copy for each customer group, currency and store view.</comment>
+                    <depends><field id="enabled">1</field><field id="*/purge/plan">enterprise</field></depends>
+                </field>
+                <field id="hosts" translate="label comment" type="textarea" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Hosts</label>
+                    <comment>One in a line. Empty: the hosts of the base URLs of all store views. Fill it when the storefront has another host than Magento.</comment>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="except_paths" translate="label comment" type="textarea" sortOrder="50" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Never keep addresses with</label>
+                    <comment>One in a line, any part of the path. The admin path is added by itself.</comment>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="ajax_paths" translate="label comment" type="textarea" sortOrder="55" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Ajax to keep</label>
+                    <comment>One in a line, any part of the path. Other Ajax requests are never kept. When an address is in this list and in the one above, the more exact line wins. Only for answers that are the same for everybody and carry cache tags: swatches and reviews.</comment>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="except_cookies" translate="label comment" type="textarea" sortOrder="60" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Never keep pages of visitors with the cookie</label>
+                    <comment>One in a line, "name=" or "name=value".</comment>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>

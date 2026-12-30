@@ -1,8 +1,10 @@
 <?xml version="1.0"?>
-
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
-
-    <type name="Magento\Framework\View\Layout">
-        <plugin name="cloudflare-plugin-model-layout-layoutplugin" type="CloudFlare\Plugin\Model\Layout\LayoutPlugin"/>
+    <!-- all after the plugins of Magento_PageCache -->
+    <type name="Magento\Framework\App\PageCache\Kernel">
+        <plugin name="cloudflare_edge_headers" type="CloudFlare\Plugin\Plugin\EdgeHeaders" sortOrder="100"/>
+    </type>
+    <type name="Magento\Framework\App\Response\Http">
+        <plugin name="cloudflare_edge_headers" type="CloudFlare\Plugin\Plugin\EdgeHeaders" sortOrder="100"/>
     </type>
 </config>

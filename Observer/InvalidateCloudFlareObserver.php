@@ -1,56 +1,25 @@
 <?php
+declare(strict_types=1);
 
 namespace CloudFlare\Plugin\Observer;
 
-use \Magento\Framework\Event\ObserverInterface;
-use \Magento\PageCache\Model\Config;
-use \CloudFlare\Plugin\Backend\CacheTags;
+use CloudFlare\Plugin\Model\Purge;
+use Magento\Framework\App\Cache\Tag\Resolver;
+use Magento\Framework\Event\Observer;
+use Magento\Framework\Event\ObserverInterface;
 
+/** What Magento clears in its cache by tags is cleared at Cloudflare by the same tags */
 class InvalidateCloudFlareObserver implements ObserverInterface
 {
-    /**
-     * Application config object
-     *
-     * @var \Magento\Framework\App\Config\ScopeConfigInterface
-     */
-    protected $config;
-
-    /**
-     * @var \CloudFlare\Plugin\Backend\CacheTags
-     */
-    protected $cacheTags;
-
-
-    /**
-     * @param Config $config
-     * @param CacheTags $cacheTags
-     */
-    public function __construct(
-        Config $config,
-        CacheTags $cacheTags
-    ) {
-        $this->config = $config;
-        $this->cacheTags = $cacheTags;
+    public function __construct(private Purge $purge, private Resolver $tagResolver)
+    {
     }
 
-    /**
-     * Purges CloudFlare cache by tag
-     *
-     * @param \Magento\Framework\Event\Observer $observer
-     * @return void
-     */
-    public function execute(\Magento\Framework\Event\Observer $observer)
+    public function execute(Observer $observer)
     {
-        if (!$this->config->isEnabled()) {
-            return;
-        }
         $object = $observer->getEvent()->getObject();
-
-        if ($object instanceof \Magento\Framework\DataObject\IdentityInterface === false
-        || empty($object->getIdentities())) {
-            return;
+        if (is_object($object)) {
+            $this->purge->tags($this->tagResolver->getTags($object));
         }
-
-        $this->cacheTags->purgeCacheTags($object->getIdentities());
     }
 }
