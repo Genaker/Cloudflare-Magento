@@ -1,0 +1,69 @@
+<?php
+declare(strict_types=1);
+
+namespace CloudFlare\Plugin\Test\Unit\Model;
+
+use CloudFlare\Plugin\Model\Config;
+use CloudFlare\Plugin\Model\RuleSet;
+use Magento\Backend\App\Area\FrontNameResolver;
+use Magento\Store\Model\Store;
+use Magento\Store\Model\StoreManagerInterface;
+use PHPUnit\Framework\TestCase;
+
+class RuleSetTest extends TestCase
+{
+    private function rules(bool $isHtmlOnly = false, bool $areCustomersCached = false, array $hosts = []): array
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('isHtmlOnly')->willReturn($isHtmlOnly);
+        $config->method('areCustomersCached')->willReturn($areCustomersCached);
+        $config->method('getHosts')->willReturn($hosts);
+        $config->method('getExceptPaths')->willReturn(['/checkout', '/a"b\\']);
+        $config->method('getExceptCookies')->willReturn(['store_visitor=own']);
+        $store = $this->createStub(Store::class);
+        $store->method('getBaseUrl')->willReturnCallback(fn ($type, $isSecure) => $isSecure ? 'https://Shop.test/en/' : 'http://shop.test:8080/');
+        $stores = $this->createStub(StoreManagerInterface::class);
+        $stores->method('getStores')->willReturn([$store]);
+        $admin = $this->createStub(FrontNameResolver::class);
+        $admin->method('getFrontName')->willReturn('Admin_x1');
+
+        return (new RuleSet($config, $stores, $admin))->get();
+    }
+
+    public function testCheckoutAdminAndOwnPagesAreForbiddenAndTheRestIsKept(): void
+    {
+        $rules = $this->rules();
+        [$bypass, $cache] = [$rules[RuleSet::BYPASS], $rules[RuleSet::CACHE]];
+        $this->assertFalse($bypass['action_parameters']['cache']);
+        $this->assertTrue($cache['action_parameters']['cache']);
+        $this->assertSame('bypass_by_default', $cache['action_parameters']['edge_ttl']['mode']);
+        foreach (['"/admin_x1"', '"/checkout"', '"/a\\"b\\\\"', '"store_visitor=own"', '"X-Magento-Vary="'] as $part) {
+            $this->assertStringContainsString('contains ' . $part, $bypass['expression']);
+        }
+        $this->assertStringStartsWith('http.host in {"shop.test"} and not starts_with(', $cache['expression']);
+        // the same conditions, once with "not": no address is in both
+        [$pages, $except] = explode(' and (', $bypass['expression'], 2);
+        $this->assertSame($pages . ' and not (' . $except, $cache['expression']);
+    }
+
+    public function testOnlyHtml(): void
+    {
+        $rules = $this->rules(isHtmlOnly: true);
+        $this->assertStringContainsString('".html"', $rules[RuleSet::CACHE]['expression']);
+        $this->assertStringNotContainsString('".html"', $rules[RuleSet::BYPASS]['expression']);
+    }
+
+    public function testOnEnterpriseCustomersHaveACopyByTheirCookie(): void
+    {
+        $this->assertArrayNotHasKey('cache_key', $this->rules()[RuleSet::CACHE]['action_parameters']);
+
+        $rules = $this->rules(areCustomersCached: true);
+        $this->assertSame(['include' => ['X-Magento-Vary']], $rules[RuleSet::CACHE]['action_parameters']['cache_key']['custom_key']['cookie']);
+        $this->assertStringNotContainsString('X-Magento-Vary', $rules[RuleSet::BYPASS]['expression']);
+    }
+
+    public function testHostsOfTheSettingsReplaceTheOnesOfTheStores(): void
+    {
+        $this->assertStringStartsWith('http.host in {"a.test" "b.test"} ', $this->rules(hosts: ['a.test', 'b.test'])[RuleSet::CACHE]['expression']);
+    }
+}

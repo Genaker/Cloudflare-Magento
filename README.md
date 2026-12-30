@@ -20,12 +20,37 @@ purpose, clearing by tags, and drops the rest: the Cloudflare settings app insid
 - "Flush Magento Cache", `bin/magento cache:flush` and `cache:clean` clear everything at Cloudflare.
 - A problem with Cloudflare is written to `var/log/system.log` and never stops the save in Magento.
 
-It does not need the full page cache of Magento to be on, and it does not depend on which storefront shows the pages.
+Clearing does not need the full page cache of Magento to be on, and it does not depend on which storefront shows the pages.
+
+## The cache rules
+
+Cloudflare does not keep HTML until a cache rule says so. When the settings are saved with a zone ID and a token, the module sets two
+rules in the zone (`bin/magento cloudflare:rules` does the same after a deployment or `config:set`):
+
+- **Magento: cache pages** keeps a page for as long as the page itself allows; a page that says nothing is not kept. All pages, or
+  only addresses with `.html` and the home page: a setting.
+- **Magento: never cache checkout, account, admin** forbids it for the checkout, the cart, the account, the admin path (it is read from
+  Magento), the APIs and everything else in the two lists of the settings.
+
+Only these two rules are changed or removed; other rules of the zone stay. A rule that was switched off in the dashboard stays off.
+The rules are only for the hosts of the store views. When the storefront has another host than Magento, write it into "Hosts".
+Changed base URLs or a changed admin path need the settings to be saved again. "No" in "Set the cache rules" removes both rules; do
+this before the module is removed or the zone is changed.
+
+**Customers who are logged in are not cached**, and neither are visitors with another currency or store view: Magento marks them with
+the cookie `X-Magento-Vary`, and only an Enterprise plan can have a cookie in the cache key. On Enterprise there is a setting for it,
+off by default: one copy of a page for each value of this cookie. Other cookies, such as the ones of an
+analytics script, change nothing.
 
 ## The pages must carry the tags
 
-Cloudflare clears a page by tag only when the page was answered with the header `Cache-Tag`. This module does not add it: the storefront
-does. [Laragento](https://github.com/Genaker/laragento) sends it for the pages of guests when `STORE_EDGE_SECONDS` is set:
+Cloudflare clears a page by tag only when the page was answered with the header `Cache-Tag`.
+
+- **Pages of Magento** (Luma, Hyvä): this module adds it, together with `Cloudflare-CDN-Cache-Control`, a header that only Cloudflare
+  reads, with the lifetime of the full page cache of Magento. What the browser and Varnish get does not change. It needs the full page
+  cache to be on. Flush it once after the rules are set, because pages that Magento has already kept do not have the headers.
+- **Another storefront** sends it itself. [Laragento](https://github.com/Genaker/laragento) does for the pages of guests when
+  `STORE_EDGE_SECONDS` is set:
 
 ```
 Cache-Control: public, max-age=0, s-maxage=600, stale-while-revalidate=30
@@ -47,9 +72,9 @@ Then Stores > Configuration > Advanced > Cloudflare:
 | Setting | Value |
 |---|---|
 | Clear the Cloudflare cache | Yes |
-| Cloudflare plan | Free (the default), or Pro, Business or Enterprise: see below |
+| Cloudflare plan | Free (the default), Pro or Business, or Enterprise: see below |
 | Zone ID | from the overview page of the domain in the Cloudflare dashboard |
-| API token | a token with the permission Zone > Cache Purge for this zone; it is kept encrypted |
+| API token | a token with the permission Zone > Cache Purge for this zone, and Zone > Cache Rules > Edit for the cache rules; it is kept encrypted |
 
 ## Cloudflare plans
 

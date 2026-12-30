@@ -2,6 +2,13 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## [2.1.0](#2.1.0) - 2026-12-30
+## Added
+- Two cache rules are set in Cloudflare when the settings are saved, or by `bin/magento cloudflare:rules`.
+- Pages of Magento carry `Cache-Tag` and `Cloudflare-CDN-Cache-Control`.
+## Changed
+- Clearing is on as soon as the zone ID and the token are set.
+
 ## [2.0.0](#2.0.0) - 2026-12-30
 ## Changed
 - Works with a current Magento 2.4 / Mage-OS and PHP 8.1 or later.

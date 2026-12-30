@@ -24,7 +24,42 @@
                 <field id="api_token" translate="label comment" type="obscure" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>API token</label>
                     <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
-                    <comment>A token with the permission Zone > Cache Purge for this zone.</comment>
+                    <comment>A token with the permissions Zone > Cache Purge and, for the cache rules, Zone > Cache Rules > Edit for this zone.</comment>
+                </field>
+            </group>
+            <group id="rules" translate="label comment" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Cache rules</label>
+                <comment>Saving this page sets two cache rules in Cloudflare: one keeps pages, the other forbids it for checkout, account, admin and everything listed here. Other rules of the zone are not touched.</comment>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Set the cache rules</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>"No" removes the two rules from Cloudflare.</comment>
+                </field>
+                <field id="pages" translate="label" type="select" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Pages to keep</label>
+                    <source_model>CloudFlare\Plugin\Model\Config\Source\Pages</source_model>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="customers" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Keep pages of customers who are logged in</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Only for the Cloudflare plan Enterprise: one copy for each customer group, currency and store view.</comment>
+                    <depends><field id="enabled">1</field><field id="*/purge/plan">enterprise</field></depends>
+                </field>
+                <field id="hosts" translate="label comment" type="textarea" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Hosts</label>
+                    <comment>One in a line. Empty: the hosts of the base URLs of all store views. Fill it when the storefront has another host than Magento.</comment>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="except_paths" translate="label comment" type="textarea" sortOrder="50" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Never keep addresses with</label>
+                    <comment>One in a line, any part of the path. The admin path is added by itself.</comment>
+                    <depends><field id="enabled">1</field></depends>
+                </field>
+                <field id="except_cookies" translate="label comment" type="textarea" sortOrder="60" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Never keep pages of visitors with the cookie</label>
+                    <comment>One in a line, "name=" or "name=value".</comment>
+                    <depends><field id="enabled">1</field></depends>
                 </field>
             </group>
         </section>
