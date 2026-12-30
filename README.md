@@ -32,7 +32,8 @@ rules in the zone (`bin/magento cloudflare:rules` does the same after a deployme
 - **Magento: never cache checkout, account, admin** forbids it for the checkout, the cart, the account, the admin path (it is read from
   Magento), the APIs with GraphQL, Ajax requests and everything else in the lists of the settings.
   Two kinds of Ajax are kept, because they are the same for everybody and Magento clears them by tags: the pictures of a swatch and
-  the reviews of a product. A list in the settings has their addresses.
+  the reviews of a product. A list in the settings has their addresses. When an
+  address is in this list and in the one that forbids, the more exact line wins: `/swatches/ajax/media` over `/swatches/ajax`.
 - **Magento: cache static JSON and HTML** keeps everything in `/static/`: `js-translation.json` and the templates of the checkout and
   the cart are JSON and HTML, which Cloudflare does not keep by itself.
 

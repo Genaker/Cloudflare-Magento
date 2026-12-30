@@ -58,7 +58,7 @@
                 </field>
                 <field id="ajax_paths" translate="label comment" type="textarea" sortOrder="55" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>Ajax to keep</label>
-                    <comment>One in a line, any part of the path. Other Ajax requests are never kept. Only for answers that are the same for everybody and carry cache tags: swatches and reviews.</comment>
+                    <comment>One in a line, any part of the path. Other Ajax requests are never kept. When an address is in this list and in the one above, the more exact line wins. Only for answers that are the same for everybody and carry cache tags: swatches and reviews.</comment>
                     <depends><field id="enabled">1</field></depends>
                 </field>
                 <field id="except_cookies" translate="label comment" type="textarea" sortOrder="60" showInDefault="1" showInWebsite="0" showInStore="0">

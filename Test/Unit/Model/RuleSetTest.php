@@ -12,13 +12,13 @@ use PHPUnit\Framework\TestCase;
 
 class RuleSetTest extends TestCase
 {
-    private function rules(bool $isHtmlOnly = false, bool $areCustomersCached = false, array $hosts = [], array $ajaxPaths = ['/listAjax']): array
+    private function rules(bool $isHtmlOnly = false, bool $areCustomersCached = false, array $hosts = [], array $ajaxPaths = ['/listAjax'], array $exceptPaths = ['/checkout', '/a"b\\']): array
     {
         $config = $this->createStub(Config::class);
         $config->method('isHtmlOnly')->willReturn($isHtmlOnly);
         $config->method('areCustomersCached')->willReturn($areCustomersCached);
         $config->method('getHosts')->willReturn($hosts);
-        $config->method('getExceptPaths')->willReturn(['/checkout', '/a"b\\']);
+        $config->method('getExceptPaths')->willReturn($exceptPaths);
         $config->method('getAjaxPaths')->willReturn($ajaxPaths);
         $config->method('getExceptCookies')->willReturn(['store_visitor=own']);
         $store = $this->createStub(Store::class);
@@ -63,6 +63,15 @@ class RuleSetTest extends TestCase
         // the address of the reviews without Ajax is a 404
         $this->assertStringContainsString('(lower(http.request.uri.path) contains "/listajax") and not any(', $bypass);
         $this->assertStringNotContainsString('and not', explode('((', $this->rules(ajaxPaths: [])[RuleSet::BYPASS]['expression'], 2)[1]);
+    }
+
+    public function testTheMoreExactAddressWins(): void
+    {
+        $path = fn (string $path) => 'lower(http.request.uri.path) contains "' . $path . '"';
+        $bypass = $this->rules(ajaxPaths: ['/swatches/ajax'], exceptPaths: ['/swatches', '/swatches/ajax/own'])[RuleSet::BYPASS]['expression'];
+        $this->assertStringContainsString('((' . $path('/swatches') . ') and not (' . $path('/swatches/ajax') . '))', $bypass);
+        $this->assertStringContainsString('(' . $path('/swatches/ajax/own') . ')', $bypass);
+        $this->assertStringContainsString('(' . $path('/admin_x1') . ')', $bypass);
     }
 
     public function testOnlyHtml(): void

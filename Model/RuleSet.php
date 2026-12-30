@@ -99,7 +99,6 @@ class RuleSet
     /** @return string[] conditions */
     private function except(): array
     {
-        $paths = array_merge(['/' . $this->frontNameResolver->getFrontName()], $this->config->getExceptPaths());
         $cookies = $this->config->getExceptCookies();
         if (!$this->config->areCustomersCached()) {
             // Magento gives it to everybody whose pages differ: a customer, another currency, another store view
@@ -107,9 +106,34 @@ class RuleSet
         }
 
         return array_merge(
-            array_map(fn (string $path) => self::PATH . ' contains ' . $this->quote(strtolower($path)), array_unique($paths)),
+            $this->exceptPaths(),
             array_map(fn (string $cookie) => 'http.cookie contains ' . $this->quote($cookie), $cookies),
             $this->ajax()
+        );
+    }
+
+    /**
+     * The more exact address wins: with "/swatches/ajax" here and "/swatches/ajax/media" in the list of Ajax to keep, the pictures are
+     * kept and the rest of "/swatches/ajax" is not.
+     *
+     * @return string[] conditions
+     */
+    private function exceptPaths(): array
+    {
+        $always = ['/' . $this->frontNameResolver->getFrontName()];
+        $unlessShared = [];
+        foreach ($this->config->getExceptPaths() as $path) {
+            $moreExactThan = array_filter($this->config->getAjaxPaths(), fn (string $shared) => stripos($path, $shared) !== false);
+            if ($moreExactThan || !$this->isShared()) {
+                $always[] = $path;
+            } else {
+                $unlessShared[] = $path;
+            }
+        }
+
+        return array_merge(
+            array_map([$this, 'has'], $always),
+            $unlessShared ? ['(' . implode(' or ', array_map([$this, 'has'], $unlessShared)) . ') and not ' . $this->isShared()] : []
         );
     }
 
@@ -127,9 +151,14 @@ class RuleSet
         return $isShared ? [$isAjax . ' and not ' . $isShared, $isShared . ' and not ' . self::AJAX] : [$isAjax];
     }
 
+    private function has(string $path): string
+    {
+        return self::PATH . ' contains ' . $this->quote(strtolower($path));
+    }
+
     private function isShared(): string
     {
-        $paths = array_map(fn (string $path) => self::PATH . ' contains ' . $this->quote(strtolower($path)), $this->config->getAjaxPaths());
+        $paths = array_map([$this, 'has'], $this->config->getAjaxPaths());
 
         return $paths ? '(' . implode(' or ', $paths) . ')' : '';
     }
