@@ -42,7 +42,7 @@ class Rules
         $rules = 'rulesets/' . $found['id'] . '/rules';
         $old = [];
         foreach ($found['rules'] ?? [] as $rule) {
-            if (in_array($rule['ref'] ?? '', [RuleSet::CACHE, RuleSet::BYPASS], true)) {
+            if (in_array($rule['ref'] ?? '', RuleSet::ALL, true)) {
                 $old[$rule['ref']] = $rule;
             }
         }
@@ -55,7 +55,7 @@ class Rules
                 $this->api->call('POST', $rules, $rule);
             }
         }
-        foreach ([RuleSet::CACHE, RuleSet::BYPASS] as $ref) {
+        foreach (RuleSet::ALL as $ref) {
             if (isset($old[$ref]) && !isset($wanted[$ref])) {
                 $this->api->call('DELETE', $rules . '/' . $old[$ref]['id']);
             }

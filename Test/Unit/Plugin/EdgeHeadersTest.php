@@ -10,7 +10,6 @@ use Magento\Framework\App\Http\Context;
 use Magento\Framework\App\PageCache\Kernel;
 use Magento\Framework\App\Request\Http as Request;
 use Magento\Framework\App\Response\Http as Response;
-use Magento\Framework\View\Layout;
 use Magento\PageCache\Model\Config as PageCache;
 use PHPUnit\Framework\TestCase;
 
@@ -26,19 +25,15 @@ class EdgeHeadersTest extends TestCase
     private bool $areCustomersCached = false;
 
     /** @param string $cookie what the visitor sent, @param string|null $vary for whom Magento made the page */
-    private function page(string $cookie = '', ?string $vary = null, bool $isMade = true, bool $isCacheable = true): void
+    private function page(string $cookie = '', ?string $vary = null, bool $isMade = true, int $type = PageCache::BUILT_IN): void
     {
         $config = $this->createStub(Config::class);
         $config->method('areRulesOn')->willReturnCallback(fn () => $this->areRulesOn);
         $config->method('areCustomersCached')->willReturnCallback(fn () => $this->areCustomersCached);
         $pageCache = $this->createStub(PageCache::class);
-        $pageCache->method('isEnabled')->willReturn(true);
-        $pageCache->method('getTtl')->willReturn(600);
-        $pageCache->method('getType')->willReturn(PageCache::BUILT_IN);
+        $pageCache->method('getType')->willReturn($type);
         $request = $this->createStub(Request::class);
-        $request->method('getCookie')->willReturnCallback(function () use (&$cookie) {
-            return $cookie;
-        });
+        $request->method('getServerValue')->willReturn('_ga=1; X-Magento-Vary=' . $cookie . '; b=2');
         $request->method('isGet')->willReturn(true);
         $context = $this->createStub(Context::class);
         $context->method('getVaryString')->willReturn($vary);
@@ -55,14 +50,14 @@ class EdgeHeadersTest extends TestCase
 
             return $response;
         });
-        $layout = $this->createStub(Layout::class);
-        $layout->method('isCacheable')->willReturn($isCacheable);
-        $edge = new EdgeHeaders($config, $pageCache, $request, $response, $context);
-        if ($isMade) {
-            $edge->afterGetOutput($layout, '');
+        $edge = new EdgeHeaders($config, $pageCache, $request, $context);
+        if ($isMade && $type === PageCache::BUILT_IN) {
             $edge->beforeProcess($this->createStub(Kernel::class), $response);
-            // Magento removes a cookie that does not fit
-            $cookie = $cookie === (string) $vary ? $cookie : '';
+            // what the built-in cache does with a page that it keeps
+            if (str_contains($this->headers['Cache-Control'], 'public')) {
+                $this->headers['Cache-Control'] = 'no-store';
+                unset($this->headers['X-Magento-Tags']);
+            }
         }
         $edge->beforeSendResponse($response);
     }
@@ -115,11 +110,24 @@ class EdgeHeadersTest extends TestCase
 
     public function testAPageThatMagentoDoesNotKeepIsNotKept(): void
     {
-        $this->page(isCacheable: false);
-        $this->assertArrayNotHasKey(self::CONTROL, $this->headers);
-
         $this->headers['Cache-Control'] = 'no-store';
-        $this->page();
+        $page = $this->headers;
+        foreach ([PageCache::BUILT_IN, PageCache::VARNISH] as $type) {
+            $this->headers = $page;
+            $this->page(type: $type);
+            $this->assertSame($page, $this->headers);
+        }
+    }
+
+    public function testWithVarnishThePageIsMarkedWhenItIsSent(): void
+    {
+        $page = $this->headers;
+        $this->page(type: PageCache::VARNISH);
+        $this->assertSame('cat_p_1,cms_b_2', $this->headers['Cache-Tag']);
+        $this->assertSame($page['Cache-Control'], $this->headers['Cache-Control']);
+
+        $this->headers = $page;
+        $this->page('', 'wholesale', type: PageCache::VARNISH);
         $this->assertForbidden();
     }
 

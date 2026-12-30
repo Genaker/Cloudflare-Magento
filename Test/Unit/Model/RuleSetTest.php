@@ -12,13 +12,14 @@ use PHPUnit\Framework\TestCase;
 
 class RuleSetTest extends TestCase
 {
-    private function rules(bool $isHtmlOnly = false, bool $areCustomersCached = false, array $hosts = []): array
+    private function rules(bool $isHtmlOnly = false, bool $areCustomersCached = false, array $hosts = [], array $ajaxPaths = ['/listAjax']): array
     {
         $config = $this->createStub(Config::class);
         $config->method('isHtmlOnly')->willReturn($isHtmlOnly);
         $config->method('areCustomersCached')->willReturn($areCustomersCached);
         $config->method('getHosts')->willReturn($hosts);
         $config->method('getExceptPaths')->willReturn(['/checkout', '/a"b\\']);
+        $config->method('getAjaxPaths')->willReturn($ajaxPaths);
         $config->method('getExceptCookies')->willReturn(['store_visitor=own']);
         $store = $this->createStub(Store::class);
         $store->method('getBaseUrl')->willReturnCallback(fn ($type, $isSecure) => $isSecure ? 'https://Shop.test/en/' : 'http://shop.test:8080/');
@@ -40,17 +41,28 @@ class RuleSetTest extends TestCase
         foreach (['"/admin_x1"', '"/checkout"', '"/a\\"b\\\\"', '"store_visitor=own"', '"X-Magento-Vary="'] as $part) {
             $this->assertStringContainsString('contains ' . $part, $bypass['expression']);
         }
-        $this->assertStringStartsWith('http.host in {"shop.test"} and not starts_with(', $cache['expression']);
+        $this->assertStringStartsWith('http.host in {"shop.test"} and not (starts_with(', $cache['expression']);
         // the same conditions, once with "not": no address is in both
-        [$pages, $except] = explode(' and (', $bypass['expression'], 2);
-        $this->assertSame($pages . ' and not (' . $except, $cache['expression']);
+        [$pages, $except] = explode(' and ((', $bypass['expression'], 2);
+        $this->assertSame($pages . ' and not ((' . $except, $cache['expression']);
+    }
+
+    public function testStaticFilesAreKeptAndMediaIsLeftToCloudflare(): void
+    {
+        $files = $this->rules()[RuleSet::FILES];
+        $this->assertTrue($files['action_parameters']['cache']);
+        $this->assertStringContainsString('"/static/"', $files['expression']);
+        $this->assertStringNotContainsString('"/media/"', $files['expression']);
     }
 
     public function testAjaxIsForbidden(): void
     {
         $bypass = $this->rules()[RuleSet::BYPASS]['expression'];
         $this->assertStringContainsString('http.request.headers["x-requested-with"][*] == "XMLHttpRequest"', $bypass);
-        $this->assertStringContainsString('lower(http.request.uri.query) contains "ajax="', $bypass);
+        $this->assertStringContainsString('lower(http.request.uri.query) contains "ajax=") and not (lower(http.request.uri.path) contains "/listajax")', $bypass);
+        // the address of the reviews without Ajax is a 404
+        $this->assertStringContainsString('(lower(http.request.uri.path) contains "/listajax") and not any(', $bypass);
+        $this->assertStringNotContainsString('and not', explode('((', $this->rules(ajaxPaths: [])[RuleSet::BYPASS]['expression'], 2)[1]);
     }
 
     public function testOnlyHtml(): void

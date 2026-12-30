@@ -81,6 +81,12 @@ class Config
         return $this->lines('except_paths');
     }
 
+    /** @return string[] parts of addresses whose Ajax answers are the same for everybody */
+    public function getAjaxPaths(): array
+    {
+        return $this->lines('ajax_paths');
+    }
+
     /** @return string[] parts of the header "Cookie" of visitors who have pages of their own */
     public function getExceptCookies(): array
     {

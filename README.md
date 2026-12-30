@@ -24,17 +24,21 @@ Clearing does not need the full page cache of Magento to be on, and it does not 
 
 ## The cache rules
 
-Cloudflare does not keep HTML until a cache rule says so. When the settings are saved with a zone ID and a token, the module sets two
+Cloudflare does not keep HTML until a cache rule says so. When the settings are saved with a zone ID and a token, the module sets three
 rules in the zone (`bin/magento cloudflare:rules` does the same after a deployment or `config:set`):
 
 - **Magento: cache pages** keeps a page for as long as the page itself allows; a page that says nothing is not kept. All pages, or
   only addresses with `.html` and the home page: a setting.
 - **Magento: never cache checkout, account, admin** forbids it for the checkout, the cart, the account, the admin path (it is read from
-  Magento), the APIs with GraphQL, Ajax requests and everything else in the two lists of the settings.
+  Magento), the APIs with GraphQL, Ajax requests and everything else in the lists of the settings.
+  Two kinds of Ajax are kept, because they are the same for everybody and Magento clears them by tags: the pictures of a swatch and
+  the reviews of a product. A list in the settings has their addresses.
+- **Magento: cache static JSON and HTML** keeps everything in `/static/`: `js-translation.json` and the templates of the checkout and
+  the cart are JSON and HTML, which Cloudflare does not keep by itself.
 
-Only these two rules are changed or removed; other rules of the zone stay. A rule that was switched off in the dashboard stays off.
+Only these three rules are changed or removed; other rules of the zone stay. A rule that was switched off in the dashboard stays off.
 The rules are only for the hosts of the store views. When the storefront has another host than Magento, write it into "Hosts".
-Changed base URLs or a changed admin path need the settings to be saved again. "No" in "Set the cache rules" removes both rules; do
+Changed base URLs or a changed admin path need the settings to be saved again. "No" in "Set the cache rules" removes them; do
 this before the module is removed or the zone is changed.
 
 **Customers who are logged in are not cached**, and neither are visitors with another currency or store view: Magento marks them with

@@ -24,14 +24,14 @@
 /downloadable/customer
 /catalog/product_compare
 /page_cache
-/ajax/
-/listajax
 /mui/
 /captcha
 /graphql
 /rest/
 /soap
 /oauth</except_paths>
+                <ajax_paths>/swatches/ajax/media
+/review/product/listajax</ajax_paths>
                 <except_cookies>store_visitor=own</except_cookies>
             </rules>
         </cloudflare>

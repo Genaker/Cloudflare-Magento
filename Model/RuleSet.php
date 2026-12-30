@@ -9,11 +9,12 @@ use Magento\Framework\UrlInterface;
 use Magento\Store\Model\StoreManagerInterface;
 
 /**
- * The two cache rules of the shop as Cloudflare takes them.
+ * The cache rules of the shop as Cloudflare takes them.
  *
- * An address is in one rule or in the other, never in both, so their order does not matter. The second one is there for rules
- * of somebody else in the same zone, such as an old "cache everything". Files in /static/ and /media/ are in none: Cloudflare
- * keeps them by itself.
+ * An address is never in two rules, so their order does not matter. The one that forbids is there for rules
+ * of somebody else in the same zone, such as an old "cache everything". Files in /media/ are in none: Cloudflare keeps images by
+ * itself. In /static/ it does so for scripts and styles, but not for JSON (js-translation.json) and HTML (the templates of the
+ * checkout and the cart), so these files have a rule.
  */
 class RuleSet
 {
@@ -21,19 +22,22 @@ class RuleSet
 
     public const BYPASS = 'magento_cloudflare_bypass';
 
+    public const FILES = 'magento_cloudflare_static';
+
+    /** In the order in which they can be removed: the one that forbids is last */
+    public const ALL = [self::CACHE, self::FILES, self::BYPASS];
+
     /** Cloudflare compares with the case; Magento opens some addresses in any case */
     private const PATH = 'lower(http.request.uri.path)';
 
-    /**
-     * Ajax: the same address can answer with a page and, for the script of a theme, with a part of it. jQuery sends the header,
-     * others only "ajax=1" or "isAjax=true".
-     */
-    private const AJAX = [
-        'any(http.request.headers["x-requested-with"][*] == "XMLHttpRequest")',
-        'lower(http.request.uri.query) contains "ajax="',
-    ];
+    /** jQuery sends this header with an Ajax request; others have only "ajax=1" or "isAjax=true" in the address */
+    private const AJAX = 'any(http.request.headers["x-requested-with"][*] == "XMLHttpRequest")';
 
-    private const FILES = ['/static/', '/media/', '/pub/static/', '/pub/media/'];
+    private const AJAX_QUERY = 'lower(http.request.uri.query) contains "ajax="';
+
+    private const STATIC = ['/static/', '/pub/static/'];
+
+    private const MEDIA = ['/media/', '/pub/media/'];
 
     public function __construct(
         private Config $config,
@@ -45,12 +49,14 @@ class RuleSet
     /** @return array<string, array> by "ref"; the one that forbids is first, so it is also made first */
     public function get(): array
     {
-        $pages = 'http.host in {' . implode(' ', array_map([$this, 'quote'], $this->hosts())) . '}';
-        foreach (self::FILES as $folder) {
-            $pages .= ' and not starts_with(' . self::PATH . ', ' . $this->quote($folder) . ')';
+        $hosts = 'http.host in {' . implode(' ', array_map([$this, 'quote'], $this->hosts())) . '}';
+        $pages = $hosts . ' and not ' . $this->inFolders(array_merge(self::STATIC, self::MEDIA));
+        $except = '((' . implode(') or (', $this->except()) . '))';
+        $only = '';
+        if ($this->config->isHtmlOnly()) {
+            $only = ' and (http.request.uri.path eq "/" or ends_with(' . self::PATH . ', ".html")'
+                . ($this->isShared() ? ' or ' . $this->isShared() : '') . ')';
         }
-        $except = '(' . implode(' or ', $this->except()) . ')';
-        $only = $this->config->isHtmlOnly() ? ' and (http.request.uri.path eq "/" or ends_with(' . self::PATH . ', ".html"))' : '';
         $settings = [
             'cache' => true,
             // the page says itself whether and how long it can be kept; one that says nothing is not kept
@@ -63,8 +69,19 @@ class RuleSet
 
         return [
             self::BYPASS => $this->rule(self::BYPASS, 'Magento: never cache checkout, account, admin', "$pages and $except", ['cache' => false]),
+            self::FILES => $this->rule(self::FILES, 'Magento: cache static JSON and HTML', $hosts . ' and ' . $this->inFolders(self::STATIC), [
+                'cache' => true,
+                'edge_ttl' => ['mode' => 'respect_origin'],
+                'browser_ttl' => ['mode' => 'respect_origin'],
+            ]),
             self::CACHE => $this->rule(self::CACHE, 'Magento: cache pages', "$pages$only and not $except", $settings),
         ];
+    }
+
+    /** @param string[] $folders */
+    private function inFolders(array $folders): string
+    {
+        return '(' . implode(' or ', array_map(fn ($folder) => 'starts_with(' . self::PATH . ', ' . $this->quote($folder) . ')', $folders)) . ')';
     }
 
     private function rule(string $ref, string $description, string $expression, array $settings): array
@@ -92,8 +109,29 @@ class RuleSet
         return array_merge(
             array_map(fn (string $path) => self::PATH . ' contains ' . $this->quote(strtolower($path)), array_unique($paths)),
             array_map(fn (string $cookie) => 'http.cookie contains ' . $this->quote($cookie), $cookies),
-            self::AJAX
+            $this->ajax()
         );
+    }
+
+    /**
+     * An address can answer with a page and, for the script of a theme, with a part of it, so Ajax is not kept. Some addresses are
+     * only for Ajax and answer the same to everybody; without Ajax Magento says 404 there, and that must not be kept instead.
+     *
+     * @return string[] conditions
+     */
+    private function ajax(): array
+    {
+        $isAjax = '(' . self::AJAX . ' or ' . self::AJAX_QUERY . ')';
+        $isShared = $this->isShared();
+
+        return $isShared ? [$isAjax . ' and not ' . $isShared, $isShared . ' and not ' . self::AJAX] : [$isAjax];
+    }
+
+    private function isShared(): string
+    {
+        $paths = array_map(fn (string $path) => self::PATH . ' contains ' . $this->quote(strtolower($path)), $this->config->getAjaxPaths());
+
+        return $paths ? '(' . implode(' or ', $paths) . ')' : '';
     }
 
     /** @return string[] */
