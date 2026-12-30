@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace CloudFlare\Plugin\Model;
 
+use CloudFlare\Plugin\Model\Config\Source\Plan;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 
 /** Stores > Configuration > Advanced > Cloudflare */
@@ -17,6 +18,12 @@ class Config
     public function isEnabled(): bool
     {
         return $this->scopeConfig->isSetFlag(self::PATH . 'enabled') && $this->getZoneId() !== '' && $this->getApiToken() !== '';
+    }
+
+    /** A Free plan takes few requests: see Budget */
+    public function isFree(): bool
+    {
+        return $this->scopeConfig->getValue(self::PATH . 'plan') !== Plan::PAID;
     }
 
     public function getZoneId(): string

@@ -4,6 +4,7 @@
         <cloudflare>
             <purge>
                 <enabled>0</enabled>
+                <plan>free</plan>
                 <api_url>https://api.cloudflare.com/client/v4</api_url>
                 <api_token backend_model="Magento\Config\Model\Config\Backend\Encrypted"/>
             </purge>

@@ -12,6 +12,11 @@
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>What Magento clears in its own cache is cleared at Cloudflare by the same cache tags.</comment>
                 </field>
+                <field id="plan" translate="label comment" type="select" sortOrder="15" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Cloudflare plan</label>
+                    <source_model>CloudFlare\Plugin\Model\Config\Source\Plan</source_model>
+                    <comment>Free takes 5 requests in a minute: inside this limit the cache is cleared by tags, and when more has changed, all pages are cleared with one request.</comment>
+                </field>
                 <field id="zone_id" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>Zone ID</label>
                     <comment>On the overview page of the domain in the Cloudflare dashboard.</comment>

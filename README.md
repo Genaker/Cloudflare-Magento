@@ -47,6 +47,7 @@ Then Stores > Configuration > Advanced > Cloudflare:
 | Setting | Value |
 |---|---|
 | Clear the Cloudflare cache | Yes |
+| Cloudflare plan | Free (the default), or Pro, Business or Enterprise: see below |
 | Zone ID | from the overview page of the domain in the Cloudflare dashboard |
 | API token | a token with the permission Zone > Cache Purge for this zone; it is kept encrypted |
 
@@ -60,9 +61,16 @@ Clearing by tag is on every plan, with different limits for the whole account
 | Purge requests | 5 a minute | 5 a second | 10 a second | 50 a second |
 | Tags in one request | 100 | 100 | 100 | 100 |
 
-- **Pro and above:** use this module. One save in Magento is one request.
-- **Free:** 5 requests a minute are too few for a shop where products are saved often. Leave the module off and let the pages
-  get old by themselves: a short `s-maxage` (30 to 60 seconds) with `stale-while-revalidate`, so a visitor never waits for a new page.
+Cloudflare does not tell a module which plan a zone has with a cache-purge token, so the plan is a setting.
+
+- **Pro, Business or Enterprise:** one save in Magento is one request with its tags, always.
+- **Free:** the module stays inside 5 requests a minute.
+  - The first 5 requests of a minute clear by tags, as on a paid plan.
+  - A change that needs more than one request (over 100 tags, such as an import) clears all pages with one request.
+  - What does not fit into the minute is remembered. The next request that fits clears all pages: with the next change, or by the
+    cron job `cloudflare_purge_owed` of this module, which runs every minute. So Magento's cron must run.
+  - Until then a changed page can be old for up to a minute or two. A short `s-maxage` with `stale-while-revalidate` on the pages
+    keeps this small in any case.
 
 ## Tests
 

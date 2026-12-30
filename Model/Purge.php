@@ -11,6 +11,8 @@ use Psr\Log\LoggerInterface;
  * One save in Magento clears tags several times, and Cloudflare limits the number of requests, so the tags are collected and sent
  * together: at the end of the request or of the command, and before that when there are many of them or they have waited too long
  * (a queue consumer does not end).
+ *
+ * On a Free plan Cloudflare takes few requests: there Budget decides whether the tags are sent or all pages are cleared.
  */
 class Purge
 {
@@ -29,7 +31,7 @@ class Purge
 
     private float $since = 0.0;
 
-    public function __construct(private Config $config, private Api $api, private LoggerInterface $logger)
+    public function __construct(private Config $config, private Api $api, private Budget $budget, private LoggerInterface $logger)
     {
     }
 
@@ -70,6 +72,9 @@ class Purge
         $requests = $this->isEverything ? [['purge_everything' => true]]
             : array_map(fn (array $tags) => ['tags' => $tags], array_chunk(array_map('strval', array_keys($this->tags)), self::PER_REQUEST));
         [$this->isEverything, $this->tags, $this->since] = [false, [], 0.0];
+        if ($this->config->isEnabled() && $this->config->isFree()) {
+            $requests = $this->budget->fit($requests);
+        }
         foreach ($requests as $request) {
             $problem = $this->api->purge($request);
             if ($problem !== null) {
