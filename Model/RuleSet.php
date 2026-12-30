@@ -24,6 +24,15 @@ class RuleSet
     /** Cloudflare compares with the case; Magento opens some addresses in any case */
     private const PATH = 'lower(http.request.uri.path)';
 
+    /**
+     * Ajax: the same address can answer with a page and, for the script of a theme, with a part of it. jQuery sends the header,
+     * others only "ajax=1" or "isAjax=true".
+     */
+    private const AJAX = [
+        'any(http.request.headers["x-requested-with"][*] == "XMLHttpRequest")',
+        'lower(http.request.uri.query) contains "ajax="',
+    ];
+
     private const FILES = ['/static/', '/media/', '/pub/static/', '/pub/media/'];
 
     public function __construct(
@@ -82,7 +91,8 @@ class RuleSet
 
         return array_merge(
             array_map(fn (string $path) => self::PATH . ' contains ' . $this->quote(strtolower($path)), array_unique($paths)),
-            array_map(fn (string $cookie) => 'http.cookie contains ' . $this->quote($cookie), $cookies)
+            array_map(fn (string $cookie) => 'http.cookie contains ' . $this->quote($cookie), $cookies),
+            self::AJAX
         );
     }
 

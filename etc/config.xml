@@ -24,6 +24,10 @@
 /downloadable/customer
 /catalog/product_compare
 /page_cache
+/ajax/
+/listajax
+/mui/
+/captcha
 /graphql
 /rest/
 /soap

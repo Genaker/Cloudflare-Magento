@@ -46,6 +46,13 @@ class RuleSetTest extends TestCase
         $this->assertSame($pages . ' and not (' . $except, $cache['expression']);
     }
 
+    public function testAjaxIsForbidden(): void
+    {
+        $bypass = $this->rules()[RuleSet::BYPASS]['expression'];
+        $this->assertStringContainsString('http.request.headers["x-requested-with"][*] == "XMLHttpRequest"', $bypass);
+        $this->assertStringContainsString('lower(http.request.uri.query) contains "ajax="', $bypass);
+    }
+
     public function testOnlyHtml(): void
     {
         $rules = $this->rules(isHtmlOnly: true);

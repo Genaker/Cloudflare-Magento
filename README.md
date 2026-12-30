@@ -30,7 +30,7 @@ rules in the zone (`bin/magento cloudflare:rules` does the same after a deployme
 - **Magento: cache pages** keeps a page for as long as the page itself allows; a page that says nothing is not kept. All pages, or
   only addresses with `.html` and the home page: a setting.
 - **Magento: never cache checkout, account, admin** forbids it for the checkout, the cart, the account, the admin path (it is read from
-  Magento), the APIs and everything else in the two lists of the settings.
+  Magento), the APIs with GraphQL, Ajax requests and everything else in the two lists of the settings.
 
 Only these two rules are changed or removed; other rules of the zone stay. A rule that was switched off in the dashboard stays off.
 The rules are only for the hosts of the store views. When the storefront has another host than Magento, write it into "Hosts".
